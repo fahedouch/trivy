@@ -38,9 +38,18 @@ You can provide `tf-vars` files to Trivy to override default values specified in
 trivy config --tf-vars dev.terraform.tfvars ./infrastructure/tf
 ```
 
-### Exclude Downloaded Terraform Modules
+### Remote modules
+
+When scanning Terraform configurations for misconfigurations, Trivy downloads the modules whose source is remote. Downloads are enabled by default and cannot be turned off from the CLI.
+
+Scanning an untrusted configuration can therefore cause network requests to hosts chosen by its author, including services reachable from the scanning environment. When scanning untrusted configurations, allow outbound traffic only to the module registries and repositories you trust, and block access to sensitive internal services, such as cloud instance metadata endpoints.
+
+To avoid downloading modules during the scan, run `terraform init` first in an environment you control and include the resulting `.terraform/modules` directory with the configuration. Trivy reuses modules from that cache, but may still attempt downloads if a required module cannot be loaded.
+
+#### Exclude Downloaded Terraform Modules
+
 By default, downloaded modules are also scanned.
-If you don't want to scan them, you can use the `--tf-exclude-downloaded-modules` flag.
+If you don't want their findings in the report, you can use the `--tf-exclude-downloaded-modules` flag. The modules are still downloaded and evaluated, but the findings from them are marked as ignored.
 
 ```bash
 trivy config --tf-exclude-downloaded-modules ./configs
@@ -52,6 +61,29 @@ The secret scan is performed on plain text files, with no special treatment for 
 ## Limitations
 
 ### Terraform configurations
+
+#### Filesystem functions
+
+Trivy treats the scan root as a trust boundary: only files within it are considered trusted input.
+Functions such as `file()`, `filebase64()`, and related file-reading functions cannot access paths outside the scanned directory.
+
+```hcl
+# Works: path is within the scan root
+user_data = file("scripts/bootstrap.sh")
+
+# Fails: path escapes the scan root
+user_data = file("../shared/bootstrap.sh")
+```
+
+This can affect configurations that reference shared files from a parent directory, for example, when scanning a subdirectory such as `envs/production/`, while shared files live at the repository root.
+
+**Workaround:** scan from the repository root so all referenced files fall within the scan boundary:
+
+```bash
+trivy config --skip-dirs envs/staging ./
+```
+
+If certain checks produce false positives due to unresolved `file()` calls, they can be suppressed using `--ignore-policy` or inline `# trivy:ignore` comments.
 
 #### Data sources and computed attributes
 

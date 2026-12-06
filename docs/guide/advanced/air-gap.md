@@ -12,6 +12,7 @@ Java Vulnerability Database | Java vulnerability scanning | [Trivy Java DB](../c
 Checks Bundle | Misconfigurations scanning | [Trivy Checks](../scanner/misconfiguration/check/builtin.md)
 VEX Hub | VEX Hub | [VEX Hub](../supply-chain/vex/repo.md)
 Maven Central / Remote Repositories | Java vulnerability scanning | [Java Scanner/Remote Repositories](../coverage/language/java.md#remote-repositories)
+Remote Terraform modules | Terraform misconfiguration scanning | [Remote modules](../coverage/iac/terraform.md#remote-modules)
 
 !!! note
     Trivy is an open source project that relies on public free infrastructure. In case of extreme load, you may encounter rate limiting when Trivy attempts to connect to external resources.
@@ -80,3 +81,11 @@ There's no way to leverage Maven Central in a network-restricted environment, bu
 
 Trivy [checks for updates](../configuration/others.md#check-for-updates) and [collects usage telemetry](../advanced/telemetry.md) by connecting to the following domain: `https://check.trivy.dev`.
 Connectivity with this domain is entirely optional and is not necessary for the normal operation of Trivy.
+
+To prevent Trivy from connecting to `check.trivy.dev`, disable both the version check and telemetry collection explicitly:
+
+```bash
+trivy image --skip-version-check --disable-telemetry <image>
+```
+
+Note that these are two independent features controlled by separate flags — using only one of them is not sufficient to prevent all connections to this domain.

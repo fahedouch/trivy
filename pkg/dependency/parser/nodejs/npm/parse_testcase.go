@@ -692,6 +692,63 @@ var (
 		},
 	}
 
+	// docker run --name node --rm -it node:14 sh
+	//
+	// Build a package that bundles its dependency. Bundling only works for a packed package,
+	// installing a directory would give a symlink instead.
+	// mkdir bundler && cd bundler
+	// npm init --force
+	// npm install ms@2.0.0 --save-bundle
+	// npm pack && mv bundler-1.0.0.tgz ..
+	//
+	// Install it and rebuild the lockfile from `node_modules`.
+	// cd .. && npm init --force
+	// npm install ./bundler-1.0.0.tgz
+	// rm -rf node_modules && npm install
+	// rm package-lock.json && npm install
+	//
+	// The last 2 commands are what produces `"resolved": false`.
+	// npm installs the bundled `ms` from the lockfile, where the entry has no `resolved` field,
+	// saves `_resolved: false` into `node_modules/bundler/node_modules/ms/package.json`
+	// and copies that value into the lockfile when rebuilding it from `node_modules`.
+	//
+	// packages are filled manually
+	npmV1WithBundledDepsPkgs = []ftypes.Package{
+		{
+			ID:           "bundler@file:bundler-1.0.0.tgz",
+			Name:         "bundler",
+			Version:      "file:bundler-1.0.0.tgz",
+			Dev:          false,
+			Relationship: ftypes.RelationshipUnknown,
+			Locations: []ftypes.Location{
+				{
+					StartLine: 7,
+					EndLine:   20,
+				},
+			},
+		},
+		{
+			ID:           "ms@2.0.0",
+			Name:         "ms",
+			Version:      "2.0.0",
+			Dev:          false,
+			Relationship: ftypes.RelationshipUnknown,
+			Locations: []ftypes.Location{
+				{
+					StartLine: 14,
+					EndLine:   18,
+				},
+			},
+		},
+	}
+
+	npmV1WithBundledDepsDeps = []ftypes.Dependency{
+		{
+			ID:        "bundler@file:bundler-1.0.0.tgz",
+			DependsOn: []string{"ms@2.0.0"},
+		},
+	}
+
 	// ... and
 	// npm i --lockfile-version 2
 	// same as npmV1Pkgs but change `Indirect` field to false for `body-parser@1.18.3`, `finalhandler@1.1.1`, `@babel/helper-string-parser@7.19.4`, `promise@8.3.0` and `ms@1.0.0`  packages.
@@ -1668,6 +1725,56 @@ var (
 		},
 	}
 
+	// docker run --rm node:19.7.0@sha256:51dd437f31812df71108b81385e2945071ec813d5815fa3403855669c8f3432b sh -c '
+	//   mkdir /app && cd /app
+	//   npm init -y
+	//   npm init -y -w packages/ui
+	//   npm init -y -w packages/ui-kit
+	//   npm pkg set name=@acme/ui -w packages/ui
+	//   npm pkg set name=@acme/design-system version=2.0.0 -w packages/ui-kit
+	//   npm install
+	//   cat package-lock.json'
+	npmV3WithWorkspacePrefixPkgs = []ftypes.Package{
+		{
+			ID:           "@acme/design-system@2.0.0",
+			Name:         "@acme/design-system",
+			Version:      "2.0.0",
+			Relationship: ftypes.RelationshipDirect,
+			Licenses:     []string{"ISC"},
+			ExternalReferences: []ftypes.ExternalRef{
+				{
+					Type: ftypes.RefOther,
+					URL:  "packages/ui-kit",
+				},
+			},
+			Locations: []ftypes.Location{
+				{
+					StartLine: 29,
+					EndLine:   33,
+				},
+			},
+		},
+		{
+			ID:           "@acme/ui@1.0.0",
+			Name:         "@acme/ui",
+			Version:      "1.0.0",
+			Relationship: ftypes.RelationshipDirect,
+			Licenses:     []string{"ISC"},
+			ExternalReferences: []ftypes.ExternalRef{
+				{
+					Type: ftypes.RefOther,
+					URL:  "packages/ui",
+				},
+			},
+			Locations: []ftypes.Location{
+				{
+					StartLine: 24,
+					EndLine:   28,
+				},
+			},
+		},
+	}
+
 	npmV3WithoutRootDepsFieldDeps = []ftypes.Dependency{
 		{
 			ID:        "debug@2.6.9",
@@ -1765,6 +1872,67 @@ var (
 		{
 			ID:        "node-pre-gyp@0.12.0",
 			DependsOn: []string{"mkdirp@0.5.1"},
+		},
+	}
+
+	npmV3WithLegacyLicensesPkgs = []ftypes.Package{
+		{
+			ID:           "mustache@2.3.2",
+			Name:         "mustache",
+			Version:      "2.3.2",
+			Licenses:     []string{"MIT"},
+			Relationship: ftypes.RelationshipDirect,
+			ExternalReferences: []ftypes.ExternalRef{
+				{
+					Type: ftypes.RefOther,
+					URL:  "https://registry.npmjs.org/mustache/-/mustache-2.3.2.tgz",
+				},
+			},
+			Locations: []ftypes.Location{
+				{
+					StartLine: 38,
+					EndLine:   43,
+				},
+			},
+		},
+		{
+			// Array-of-strings license shape is not supported, so no licenses are extracted.
+			// The rest of the lockfile must still be parsed successfully.
+			ID:           "pause-stream@0.0.11",
+			Name:         "pause-stream",
+			Version:      "0.0.11",
+			Relationship: ftypes.RelationshipDirect,
+			ExternalReferences: []ftypes.ExternalRef{
+				{
+					Type: ftypes.RefOther,
+					URL:  "https://registry.npmjs.org/pause-stream/-/pause-stream-0.0.11.tgz",
+				},
+			},
+			Locations: []ftypes.Location{
+				{
+					StartLine: 32,
+					EndLine:   37,
+				},
+			},
+		},
+		{
+			ID:           "tv4@1.3.0",
+			Name:         "tv4",
+			Version:      "1.3.0",
+			Licenses:     []string{"Public Domain", "MIT"},
+			Relationship: ftypes.RelationshipDirect,
+			ExternalReferences: []ftypes.ExternalRef{
+				{
+					Type: ftypes.RefOther,
+					URL:  "https://registry.npmjs.org/tv4/-/tv4-1.3.0.tgz",
+				},
+			},
+			Locations: []ftypes.Location{
+				{
+					StartLine: 17,
+					EndLine:   31,
+				},
+			},
 		},
 	}
 )

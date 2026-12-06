@@ -152,6 +152,10 @@ func (m *Marshaler) marshalComponents() (*[]cdx.Component, error) {
 		cdxComponents = append(cdxComponents, *c)
 	}
 
+	for _, component := range m.bom.CryptoComponents() {
+		cdxComponents = append(cdxComponents, m.marshalCryptoComponent(component))
+	}
+
 	// CycloneDX requires an empty slice rather than a nil slice
 	if len(cdxComponents) == 0 {
 		return &[]cdx.Component{}, nil
@@ -181,6 +185,16 @@ func (m *Marshaler) marshalDependencies() *[]cdx.Dependency {
 		dependencies = append(dependencies, cdx.Dependency{
 			Ref:          ref,
 			Dependencies: &deps,
+		})
+	}
+
+	// A cryptographic asset depends on nothing, and CycloneDX tells that apart from unknown
+	// dependencies only by the component being declared as an empty element of the graph.
+	// https://cyclonedx.org/docs/1.7/json/#dependencies
+	for _, component := range m.bom.CryptoComponents() {
+		dependencies = append(dependencies, cdx.Dependency{
+			Ref:          component.BOMRef(),
+			Dependencies: &[]string{},
 		})
 	}
 
@@ -265,7 +279,7 @@ func (*Marshaler) Supplier(supplier string) *cdx.OrganizationalEntity {
 }
 
 func (m *Marshaler) Hashes(files []core.File) *[]cdx.Hash {
-	digests := lo.FlatMap(files, func(file core.File, _ int) []digest.Digest {
+	digests := lo.FlatMap(files, func(file core.File, _ int) []digest.SourcedDigest {
 		return file.Digests
 	})
 	if len(digests) == 0 {
@@ -291,7 +305,7 @@ func (m *Marshaler) Hashes(files []core.File) *[]cdx.Hash {
 
 		cdxHashes = append(cdxHashes, cdx.Hash{
 			Algorithm: alg,
-			Value:     d.Encoded(),
+			Value:     d.Value(),
 		})
 	}
 	return &cdxHashes
@@ -333,7 +347,7 @@ func (m *Marshaler) normalizeLicenses(licenses []string) *cdx.Licenses {
 		// Use license.name for everything else (invalid SPDX ID, SPDX expression, etc.)
 		return cdx.LicenseChoice{License: &cdx.License{Name: expr.String()}}
 	})
-	return lo.ToPtr(cdx.Licenses(choices))
+	return new(cdx.Licenses(choices))
 }
 
 func (m *Marshaler) normalizeLicense(license string) expression.Expression {
@@ -488,6 +502,9 @@ func (m *Marshaler) ratings(vuln core.Vulnerability) *[]cdx.VulnerabilityRating 
 			if cvss.V3Score != 0 || cvss.V3Vector != "" {
 				rates = append(rates, m.ratingV3(sourceID, severity, cvss))
 			}
+			if cvss.V40Score != 0 || cvss.V40Vector != "" {
+				rates = append(rates, m.ratingV4(sourceID, severity, cvss))
+			}
 		} else { // When the vendor provides only severity
 			rate := cdx.VulnerabilityRating{
 				Source: &cdx.Source{
@@ -548,6 +565,18 @@ func (m *Marshaler) ratingV3(sourceID dtypes.SourceID, severity dtypes.Severity,
 		rate.Method = cdx.ScoringMethodCVSSv31
 	}
 	return rate
+}
+
+func (m *Marshaler) ratingV4(sourceID dtypes.SourceID, severity dtypes.Severity, cvss dtypes.CVSS) cdx.VulnerabilityRating {
+	return cdx.VulnerabilityRating{
+		Source: &cdx.Source{
+			Name: string(sourceID),
+		},
+		Score:    &cvss.V40Score,
+		Method:   cdx.ScoringMethodCVSSv4,
+		Severity: m.severity(severity),
+		Vector:   cvss.V40Vector,
+	}
 }
 
 // severity converts the Trivy severity to the CycloneDX severity

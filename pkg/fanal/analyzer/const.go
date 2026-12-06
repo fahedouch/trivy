@@ -87,6 +87,7 @@ const (
 	TypePipenv       Type = "pipenv"
 	TypePoetry       Type = "poetry"
 	TypeUv           Type = "uv"
+	TypePyLock       Type = "pylock"
 
 	// Go
 	TypeGoBinary Type = "gobinary"
@@ -141,6 +142,11 @@ const (
 	// ========
 	TypeLicenseFile Type = "license-file"
 
+	// ====================
+	// Cryptographic Assets
+	// ====================
+	TypeCrypto Type = "crypto"
+
 	// ========
 	// Secrets
 	// ========
@@ -151,6 +157,11 @@ const (
 	// =======
 	TypeRedHatContentManifestType Type = "redhat-content-manifest"
 	TypeRedHatDockerfileType      Type = "redhat-dockerfile"
+
+	// =========
+	// RapidFort
+	// =========
+	TypeRapidFortCurated Type = "rapidfort-curated"
 )
 
 var (
@@ -180,6 +191,7 @@ var (
 		TypeRpmqa,
 		TypeApkRepo,
 		TypeApkCommand,
+		TypeRapidFortCurated,
 	}
 
 	// TypeLanguages has all language analyzers
@@ -209,6 +221,7 @@ var (
 		TypePipenv,
 		TypePoetry,
 		TypeUv,
+		TypePyLock,
 		TypeGoBinary,
 		TypeGoMod,
 		TypeRustBinary,
@@ -232,6 +245,7 @@ var (
 		TypePipenv,
 		TypePoetry,
 		TypeUv,
+		TypePyLock,
 		TypeGoMod,
 		TypePom,
 		TypeConanLock,
